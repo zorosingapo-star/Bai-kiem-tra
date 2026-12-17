@@ -623,11 +623,11 @@
                     <div id="student-selfie-box" class="hidden bg-indigo-50/80 border border-indigo-200 rounded-2xl p-3.5 text-center space-y-2.5">
                         <p class="text-xs font-bold text-indigo-900"><i class="fa-solid fa-camera text-indigo-600 mr-1"></i> Xác thực khuôn mặt chính chủ (Bắt buộc):</p>
                         <div class="relative w-36 h-36 mx-auto rounded-2xl overflow-hidden bg-slate-900 border-2 border-indigo-300 shadow-inner flex items-center justify-center">
-                            <video id="selfie-video" autoplay playsinline class="w-full h-full object-cover hidden"></video>
+                            <video id="selfie-video" autoplay playsinline muted class="w-full h-full object-cover hidden"></video>
                             <img id="selfie-preview-img" class="w-full h-full object-cover hidden" alt="Ảnh xác thực">
                             <span id="selfie-placeholder" class="text-[11px] text-slate-300 px-2">Nhấn nút bên dưới để chụp ảnh chân dung</span>
                         </div>
-                        <input type="file" id="mobile-selfie-file-input" accept="image/*" class="hidden" onchange="handleMobileSelfieCapture(event)">
+                        <input type="file" id="mobile-selfie-file-input" accept="image/*" capture="user" class="hidden" onchange="handleMobileSelfieCapture(event)">
                         <div class="flex flex-wrap justify-center gap-2">
                             <label for="mobile-selfie-file-input" class="px-3.5 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white rounded-xl text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 shadow-xs">
                                 <i class="fa-solid fa-camera"></i> Chụp / Chọn ảnh khuôn mặt
@@ -2489,30 +2489,34 @@
         function handleMobileSelfieCapture(event) {
             const file = event.target.files?.[0];
             if (!file) return;
-            const reader = new FileReader();
-            reader.onload = async () => {
-                try {
-                    const compressed = await compressDataUrlImage(reader.result, 240, 0.7);
-                    capturedSelfieDataUrl = compressed || reader.result;
-                } catch (e) {
-                    capturedSelfieDataUrl = reader.result;
-                }
-                const imgEl = document.getElementById('selfie-preview-img');
-                const videoEl = document.getElementById('selfie-video');
-                const placeholderEl = document.getElementById('selfie-placeholder');
-                stopSelfieCameraIfActive();
-                if (videoEl) videoEl.classList.add('hidden');
-                if (placeholderEl) placeholderEl.classList.add('hidden');
-                if (imgEl) {
-                    imgEl.src = capturedSelfieDataUrl;
-                    imgEl.classList.remove('hidden');
-                }
-                showToast('Đã chụp ảnh khuôn mặt xác thực! Bạn có thể bắt đầu làm bài.', 'success');
-            };
-            reader.onerror = () => {
-                showToast('Không đọc được ảnh. Bạn có thể nhấn "bỏ qua và vào thi" bên dưới.', 'warning');
-            };
-            reader.readAsDataURL(file);
+            try {
+                const reader = new FileReader();
+                reader.onload = async () => {
+                    try {
+                        const compressed = await compressDataUrlImage(reader.result, 240, 0.7);
+                        capturedSelfieDataUrl = compressed || reader.result;
+                    } catch (e) {
+                        capturedSelfieDataUrl = reader.result;
+                    }
+                    const imgEl = document.getElementById('selfie-preview-img');
+                    const videoEl = document.getElementById('selfie-video');
+                    const placeholderEl = document.getElementById('selfie-placeholder');
+                    stopSelfieCameraIfActive();
+                    if (videoEl) videoEl.classList.add('hidden');
+                    if (placeholderEl) placeholderEl.classList.add('hidden');
+                    if (imgEl) {
+                        imgEl.src = capturedSelfieDataUrl;
+                        imgEl.classList.remove('hidden');
+                    }
+                    showToast('Đã chụp ảnh khuôn mặt xác thực! Bạn có thể bắt đầu làm bài.', 'success');
+                };
+                reader.onerror = () => {
+                    showToast('Không đọc được ảnh. Bạn có thể nhấn "bỏ qua và vào thi" bên dưới.', 'warning');
+                };
+                reader.readAsDataURL(file);
+            } catch (err) {
+                showToast('Trình duyệt chặn đọc ảnh. Nhấn "bỏ qua và vào thi" để tiếp tục!', 'warning');
+            }
             event.target.value = '';
         }
 
@@ -2541,10 +2545,14 @@
                 const videoEl = document.getElementById('selfie-video');
                 const imgEl = document.getElementById('selfie-preview-img');
                 const placeholderEl = document.getElementById('selfie-placeholder');
-                imgEl.classList.add('hidden');
-                placeholderEl.classList.add('hidden');
+                if (imgEl) imgEl.classList.add('hidden');
+                if (placeholderEl) placeholderEl.classList.add('hidden');
                 videoEl.srcObject = selfieMediaStream;
+                videoEl.setAttribute('playsinline', '');
+                videoEl.setAttribute('muted', '');
+                videoEl.muted = true;
                 videoEl.classList.remove('hidden');
+                try { await videoEl.play(); } catch (e) {}
                 document.getElementById('btn-capture-selfie').classList.remove('hidden');
             } catch (e) {
                 showToast('Không mở được webcam trực tiếp (do chặn quyền). Hãy nhấn nút "Chụp ảnh khuôn mặt"!', 'warning');
